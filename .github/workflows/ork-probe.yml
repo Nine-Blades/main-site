@@ -1,0 +1,33 @@
+name: ORK probe
+
+# Dev tool: call one ORK JSON method with the build key and print the response
+# in the run log. The key never leaves the runner; only the ORK's (public)
+# response is printed. Run it from the Actions tab.
+
+on:
+  workflow_dispatch:
+    inputs:
+      call:
+        description: 'ORK method, e.g. Park/GetParkDays'
+        required: true
+        default: 'Park/GetParkDays'
+      params:
+        description: 'Space-separated request params, e.g. "ParkId=77"'
+        required: false
+        default: 'ParkId=77'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Call the ORK
+        env:
+          ORK_BUILD_KEY: ${{ secrets.ORK_BUILD_KEY }}
+        run: node scripts/ork-probe.mjs "${{ inputs.call }}" ${{ inputs.params }}
