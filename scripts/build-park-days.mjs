@@ -4,8 +4,8 @@
 // in the ORK instead of being hand-edited here.
 //
 // Two ORK calls per chapter: Park/GetParkDays (schedule) and
-// Park/GetParkDetails (ParkTitle). Both use the x-nb-build header
-// (ORK_BUILD_KEY) via lib/ork.mjs.
+// Park/GetParkDetails (ParkTitle + park-level Directions). Both use the
+// x-nb-build header (ORK_BUILD_KEY) via lib/ork.mjs.
 //
 // Markers in each chapter page:
 //   <!-- PARKDAYS:START --> … <!-- PARKDAYS:END -->    the schedule cards
@@ -35,11 +35,23 @@ async function loadParkDays(parkId) {
   return data.ParkDays;
 }
 
-// Returns the park's title ("Duchy", "Barony", …), or null if unavailable.
-async function loadParkTitle(parkId) {
+// Returns { title, directions } for the park, or null if unavailable.
+// title is "Duchy" / "Barony" / …; directions is the ORK's park-level
+// Directions text (plain text, newlines preserved) or ''.
+async function loadParkDetails(parkId) {
   const data = FIXTURE ? (FIXTURE.parkDetails || {})[parkId] : await fetchOrk(orkUrl('Park/GetParkDetails', { ParkId: parkId }));
-  if (!ok(data) || typeof data.ParkTitle !== 'string' || !data.ParkTitle.trim()) return null;
-  return data.ParkTitle.trim();
+  if (!ok(data)) return null;
+  const title = typeof data.ParkTitle === 'string' ? data.ParkTitle.trim() : '';
+  return { title, directions: htmlToText(data.Directions) };
+}
+
+// The ORK returns Directions/Description through nl2br(): turn <br> back into
+// newlines, drop any other tags, and decode the few entities it emits.
+function htmlToText(h) {
+  if (typeof h !== 'string') return '';
+  return h.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+    .replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 // ---- shaping ---------------------------------------------------------------
@@ -85,7 +97,7 @@ function shape(d) {
     when: whenLabel(d),
     weekdayIndex: WEEKDAYS.indexOf(d.WeekDay),
     time: formatTime(d.Time),
-    purpose: purposeLabel(d.Purpose),
+    purpose: d.Purpose === 'other' ? '' : purposeLabel(d.Purpose),
     isParkDay: d.Purpose === 'park-day',
     online: Number(d.Online) === 1,
     address: cleanAddress(d.Address),
@@ -144,6 +156,8 @@ for (const c of CHAPTER_TARGETS) {
   const notes = [];
 
   const days = await loadParkDays(c.parkId);
+  const details = await loadParkDetails(c.parkId);
+
   if (!days) {
     notes.push('park days unavailable — cards left unchanged');
   } else if (!days.length) {
@@ -151,19 +165,21 @@ for (const c of CHAPTER_TARGETS) {
   } else {
     const shaped = days.map(shape)
       .sort((a, b) => a.weekdayIndex - b.weekdayIndex || (a.time || '').localeCompare(b.time || ''));
-    const cards = shaped.map(cardHtml).join('\n');
-    after = injectBetween(after, '<!-- PARKDAYS:START -->', '<!-- PARKDAYS:END -->', cards, indentOf(after, '<!-- PARKDAYS:START -->'));
-    notes.push(`${shaped.length} park day(s)`);
+    const parts = shaped.map(cardHtml);
+    if (details && details.directions) {
+      parts.push(`                    <div class="location-details"><strong>Directions:</strong> ${esc(details.directions).replace(/\n/g, '<br>')}</div>`);
+    }
+    after = injectBetween(after, '<!-- PARKDAYS:START -->', '<!-- PARKDAYS:END -->', parts.join('\n'), indentOf(after, '<!-- PARKDAYS:START -->'));
+    notes.push(`${shaped.length} park day(s)${details && details.directions ? ' + directions' : ''}`);
   }
 
-  const title = await loadParkTitle(c.parkId);
-  if (!title) {
+  if (!details || !details.title) {
     notes.push('park title unavailable — title left unchanged');
   } else {
     const indent = indentOf(after, '<!-- PARKTITLE:START -->');
-    const line = `${indent}<p class="chapter-city">The ${esc(title)} of ${esc(c.name)} · ${esc(c.city)}</p>`;
+    const line = `${indent}<p class="chapter-city">The ${esc(details.title)} of ${esc(c.name)} · ${esc(c.city)}</p>`;
     after = injectBetween(after, '<!-- PARKTITLE:START -->', '<!-- PARKTITLE:END -->', line, indent);
-    notes.push(`title: ${title}`);
+    notes.push(`title: ${details.title}`);
   }
 
   if (after !== before) { await writeFile(c.file, after); wrote++; }
