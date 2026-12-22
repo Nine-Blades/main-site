@@ -35,14 +35,22 @@ async function loadParkDays(parkId) {
   return data.ParkDays;
 }
 
-// Returns { title, directions } for the park, or null if unavailable.
-// title is "Duchy" / "Barony" / …; directions is the ORK's park-level
-// Directions text (plain text, newlines preserved) or ''.
+// Returns { title, directions, address, latLng, mapUrl } for the park, or
+// null if unavailable. title is "Duchy" / "Barony" / …; directions is the
+// ORK's park-level Directions text (plain text, newlines preserved) or ''.
+// The address fields are the park's own location, used for park days that
+// say "use park location" (see shape()).
 async function loadParkDetails(parkId) {
   const data = FIXTURE ? (FIXTURE.parkDetails || {})[parkId] : await fetchOrk(orkUrl('Park/GetParkDetails', { ParkId: parkId }));
   if (!ok(data)) return null;
   const title = typeof data.ParkTitle === 'string' ? data.ParkTitle.trim() : '';
-  return { title, directions: htmlToText(data.Directions) };
+  return {
+    title,
+    directions: htmlToText(data.Directions),
+    address: cleanAddress(data.Address),
+    latLng: latLngFrom(data.Location),
+    mapUrl: String(data.MapUrl || '').trim(),
+  };
 }
 
 // The ORK returns Directions/Description through nl2br(): turn <br> back into
@@ -92,18 +100,25 @@ function whenLabel(d) {
 // "155 Kehoe Ave, Greater Sudbury, ON P3C 2W7, Canada" -> without ", Canada"
 const cleanAddress = (a) => String(a || '').replace(/,\s*Canada$/i, '').trim();
 
-function shape(d) {
+// park is the loadParkDetails() result (or null). A park day with
+// AlternateLocation = 0 means "use the park's location"; the ORK copies the
+// park address onto the row when it is saved, but that copy goes stale when
+// the park address later changes (and may lack a geocode), so prefer the
+// park's current address and coordinates for those rows.
+function shape(d, park) {
+  const online = Number(d.Online) === 1;
+  const usePark = !online && Number(d.AlternateLocation) !== 1 && park && park.address;
   return {
     when: whenLabel(d),
     weekdayIndex: WEEKDAYS.indexOf(d.WeekDay),
     time: formatTime(d.Time),
     purpose: d.Purpose === 'other' ? '' : purposeLabel(d.Purpose),
     isParkDay: d.Purpose === 'park-day',
-    online: Number(d.Online) === 1,
-    address: cleanAddress(d.Address),
+    online,
+    address: usePark ? park.address : cleanAddress(d.Address),
     notes: String(d.Description || '').trim(),
-    latLng: latLngFrom(d.Location),
-    mapUrl: (d.MapUrl || d.LocationUrl || '').trim(),
+    latLng: (usePark && park.latLng) || latLngFrom(d.Location),
+    mapUrl: ((usePark && park.mapUrl) || d.MapUrl || d.LocationUrl || '').trim(),
   };
 }
 
@@ -163,7 +178,7 @@ for (const c of CHAPTER_TARGETS) {
   } else if (!days.length) {
     notes.push('ORK lists no park days — cards left unchanged');
   } else {
-    const shaped = days.map(shape)
+    const shaped = days.map((d) => shape(d, details))
       .sort((a, b) => a.weekdayIndex - b.weekdayIndex || (a.time || '').localeCompare(b.time || ''));
     const parts = shaped.map(cardHtml);
     if (details && details.directions) {
