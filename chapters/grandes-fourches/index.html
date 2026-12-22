@@ -66,7 +66,12 @@
         <div class="chapter-heraldry-container">
             <img src="/assets/img/heraldry/Grandes-Fourches-Heraldry.png" alt="Grandes Fourches Heraldry" class="chapter-heraldry">
             <h1 class="chapter-title">Grandes Fourches: Sherbrooke's Amtgard LARP Chapter</h1>
+            <!-- PARK TITLE: the "Duchy"/"Barony"/"Shire" below is rendered daily by
+                 scripts/build-park-days.mjs from the ORK (Park/GetParkDetails);
+                 the park name and city come from CHAPTER_TARGETS in scripts/lib/ork.mjs. -->
+            <!-- PARKTITLE:START -->
             <p class="chapter-city">The Shire of Grandes Fourches · Sherbrooke, Québec</p>
+            <!-- PARKTITLE:END -->
         </div>
     </header>
 
@@ -102,7 +107,13 @@
 
                 <div class="chapter-location-info">
                     <h3 class="section-title">Meeting Times & Location</h3>
-
+                    <!--
+                        PARK DAYS: rendered daily by scripts/build-park-days.mjs
+                        from the ORK's park schedule (Park/GetParkDays). Edit the
+                        schedule in the ORK, not here — anything between the
+                        markers is overwritten on the next build.
+                    -->
+                    <!-- PARKDAYS:START -->
                     <div class="location-card">
                         <div class="location-day">Sunday</div>
                         <div class="location-details"><strong>Time:</strong> 1:00 PM</div>
@@ -114,6 +125,7 @@
                             <iframe src="https://www.google.com/maps/embed?origin=mfe&amp;pb=!1m2!2m1!1sParc+Victoria,+700+Rue+du+C%C3%A9gep,+Sherbrooke,+QC+J1E+2K1" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
                         </div>
                     </div>
+                    <!-- PARKDAYS:END -->
                 </div>
             </div>
         </section>

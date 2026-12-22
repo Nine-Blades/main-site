@@ -1,7 +1,8 @@
 name: Prerender events
 
 # Renders upcoming Kingdom events (from the ORK) into the static HTML + JSON-LD
-# so crawlers see a populated events section. Runs daily and on demand; commits
+# so crawlers see a populated events section, and each chapter's weekly park
+# days + park title into its chapter page. Runs daily and on demand; commits
 # only when the output actually changes, which triggers the DigitalOcean deploy.
 #
 # The renderer's guard means a failed/blocked/empty fetch writes nothing and
@@ -35,6 +36,11 @@ jobs:
         env:
           ORK_BUILD_KEY: ${{ secrets.ORK_BUILD_KEY }}
         run: node scripts/build-events.mjs
+
+      - name: Render park days and titles into the chapter pages
+        env:
+          ORK_BUILD_KEY: ${{ secrets.ORK_BUILD_KEY }}
+        run: node scripts/build-park-days.mjs
 
       - name: Commit & push if changed
         run: |

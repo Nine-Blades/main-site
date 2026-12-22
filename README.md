@@ -64,7 +64,15 @@ This is a redesigned version of the nineblades.ca website for the Kingdom of the
 3. Use a local development server to view the site (e.g., Live Server extension for VS Code)
 
 ## Deployment
-The site is designed to be deployed to any standard web hosting service. Simply upload all files and directories to your web server's root directory.
+Pushes to `main` are deployed automatically by DigitalOcean App Platform (static site behind Cloudflare). There is no manual deploy step; a change is live a couple of minutes after the push.
+
+## Prerendered ORK data
+A daily GitHub Actions workflow (`.github/workflows/build-events.yml`, also runnable on demand) pulls from the Amtgard ORK and commits the result, which triggers a deploy:
+
+- `scripts/build-events.mjs` — upcoming Kingdom events into `index.html`, `events/index.html`, and each chapter page, between `<!-- EVENTS:START/END -->` (+ `EVENTS-JSONLD`) markers.
+- `scripts/build-park-days.mjs` — each chapter's weekly schedule ("park days") and its park title (Duchy/Barony/Shire) into the chapter page, between `<!-- PARKDAYS:START/END -->` and `<!-- PARKTITLE:START/END -->` markers.
+
+Anything between those markers is overwritten on the next build, so fix the data in the ORK rather than in the HTML. Both scripts share `scripts/lib/ork.mjs` (chapter list, ORK access, HTML helpers) and never blank a section: a failed or empty ORK response leaves the last good render in place. `scripts/ork-probe.mjs` (via the "ORK probe" workflow) prints any ORK method's response for inspection. Set `ORK_FIXTURE=path.json` to render offline from canned data; each script's header documents its fixture shape.
 
 ## Future Improvements
 - Add more class guides beyond the Scout example

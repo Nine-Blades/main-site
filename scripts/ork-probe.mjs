@@ -6,21 +6,17 @@
 //
 // Extra args are request[...] parameters as key=value.
 
-const ORK = 'https://ork.amtgard.com/orkservice/Json/index.php';
-const ORK_CLIENT = 'NineBlades.ca/1.0';
-const ORK_USER_AGENT = `${ORK_CLIENT} (+https://nineblades.ca)`;
+import { ORK_CLIENT, ORK_USER_AGENT, orkUrl } from './lib/ork.mjs';
 
 const [call, ...params] = process.argv.slice(2);
 if (!call) { console.error('usage: ork-probe.mjs <Service/Method> [Key=value ...]'); process.exit(2); }
 const key = process.env.ORK_BUILD_KEY;
 if (!key) { console.error('ORK_BUILD_KEY not set.'); process.exit(2); }
 
-const qs = new URLSearchParams({ call, request: '' });
-for (const p of params) {
+const url = orkUrl(call, Object.fromEntries(params.map((p) => {
   const [k, ...v] = p.split('=');
-  qs.append(`request[${k}]`, v.join('='));
-}
-const url = `${ORK}?${qs}`;
+  return [k, v.join('=')];
+})));
 console.log(`GET ${url}`);
 const res = await fetch(url, {
   headers: { 'x-nb-build': key, 'X-ORK-Client': ORK_CLIENT, 'User-Agent': ORK_USER_AGENT },
